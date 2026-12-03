@@ -3,7 +3,9 @@ name: Build News RP APK
 on:
   workflow_dispatch:
   push:
-    branches: [ "main", "master" ]
+    branches:
+      - main
+      - master
 
 jobs:
   build:
@@ -13,11 +15,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract folders & assemble app module
+      - name: Extract folders and assemble app module
         run: |
           set -e
 
-          # Extrai pastas compactadas na raiz (gradle, server, prdownloader, jni)
           for folder in gradle server prdownloader jni; do
             if [ -f "${folder}.zip" ]; then
               rm -rf "_extract_${folder}"
@@ -33,10 +34,8 @@ jobs:
             fi
           done
 
-          # Garante estrutura base do módulo app
           mkdir -p app app/src/main app/libs
 
-          # Caso exista app.zip ou partes app_*.zip / app-*.zip
           if [ -f "app.zip" ]; then
             rm -rf _extract_app_main
             unzip -qo "app.zip" -d _extract_app_main
@@ -61,14 +60,12 @@ jobs:
             fi
           done
 
-          # Move arquivos soltos do módulo app enviados na raiz para app/
           for f in AndroidManifest.xml google-services.json proguard-rules.pro ic_launcher-playstore.png; do
             if [ -f "$f" ]; then
               mv -f "$f" "app/$f"
             fi
           done
 
-          # build.gradle: se o arquivo na raiz for de aplicação Android e app/build.gradle não existir, move para app/
           if [ -f "build.gradle" ]; then
             if grep -qE "com\.android\.application|applicationId" "build.gradle" && [ ! -f "app/build.gradle" ]; then
               mv -f "build.gradle" "app/build.gradle"
@@ -77,7 +74,6 @@ jobs:
             fi
           fi
 
-          # Garante um build.gradle mínimo na raiz apenas se ele não existir
           if [ ! -f "build.gradle" ] && [ ! -f "build.gradle.kts" ]; then
             cat << 'EOF' > build.gradle
 buildscript {
@@ -103,17 +99,14 @@ task clean(type: Delete) {
 EOF
           fi
 
-          # Garante settings.gradle incluindo :app se não existir
           if [ ! -f "settings.gradle" ] && [ ! -f "settings.gradle.kts" ]; then
             echo "include ':app'" > settings.gradle
           fi
 
-          # Copia manifest para app/src/main/AndroidManifest.xml se estiver só em app/
           if [ -f "app/AndroidManifest.xml" ] && [ ! -f "app/src/main/AndroidManifest.xml" ]; then
             cp -f "app/AndroidManifest.xml" "app/src/main/AndroidManifest.xml"
           fi
 
-          # Extrai java.zip para app/src/main/java
           if [ -f "java.zip" ]; then
             rm -rf _extract_java
             unzip -qo "java.zip" -d _extract_java
@@ -132,7 +125,6 @@ EOF
             rm -rf _extract_java "java.zip"
           fi
 
-          # Extrai assets.zip para app/src/main/assets
           if [ -f "assets.zip" ]; then
             rm -rf _extract_assets
             unzip -qo "assets.zip" -d _extract_assets
@@ -145,7 +137,6 @@ EOF
             rm -rf _extract_assets "assets.zip"
           fi
 
-          # Extrai libs.zip para app/libs e espelha ABIs nativas em app/src/main/jniLibs se houver
           if [ -f "libs.zip" ]; then
             rm -rf _extract_libs
             unzip -qo "libs.zip" -d _extract_libs
@@ -163,7 +154,6 @@ EOF
             rm -rf _extract_libs "libs.zip"
           fi
 
-          # Extrai e mescla res.zip, res1.zip e outros res_*.zip / res-*.zip em app/src/main/res
           for rz in res.zip res1.zip res_*.zip res-*.zip; do
             if [ -f "$rz" ]; then
               rm -rf _extract_res
@@ -180,7 +170,6 @@ EOF
             fi
           done
 
-          echo "=== Estrutura montada em app/ ==="
           ls -la app app/src/main || true
 
       - name: Set up JDK 17
@@ -189,7 +178,7 @@ EOF
           distribution: temurin
           java-version: "17"
 
-      - name: Configure Android SDK & Gradle properties
+      - name: Configure Android SDK and Gradle properties
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
           mkdir -p "$SDK_ROOT"
@@ -215,8 +204,8 @@ EOF
           EXIT_CODE=$?
           set -e
           if [ $EXIT_CODE -ne 0 ]; then
-            echo "========== ERROS REAIS =========="
-            grep -n -C 6 -E "FAILURE:|Execution failed for task|A problem occurred|Could not|Cannot|No such file|error:|Exception:" build_full.log | grep -v "Deprecated Gradle features" | tail -n 65
+            echo "=== ERROS DO BUILD ==="
+            grep -n -C 5 -E "FAILURE:|Execution failed for task|A problem occurred|Could not|Cannot|No such file|error:|Exception:" build_full.log | grep -v "Deprecated Gradle features" | tail -n 60
             exit $EXIT_CODE
           fi
 
