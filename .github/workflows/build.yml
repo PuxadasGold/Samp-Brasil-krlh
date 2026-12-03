@@ -35,25 +35,35 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android SDK Platform 33 & Build Tools
+      - name: Configure Android SDK & local.properties
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
           mkdir -p "$SDK_ROOT"
           SDKMANAGER=$(find "$SDK_ROOT" -name "sdkmanager" -type f 2>/dev/null | head -n 1)
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager não encontrado em $SDK_ROOT"
-            exit 1
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-33" "build-tools;33.0.2" "platform-tools" >/dev/null || true
           fi
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-33" "build-tools;33.0.2" "platform-tools"
+          echo "sdk.dir=$SDK_ROOT" > local.properties
+          echo "org.gradle.jvmargs=-Xmx2560m -XX:MaxMetaspaceSize=768m" >> gradle.properties
+          echo "android.useAndroidX=true" >> gradle.properties
 
       - name: Grant execute permission to gradlew
         run: chmod +x gradlew
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee build_full.log
+          EXIT_CODE=$?
+          if [ $EXIT_CODE -ne 0 ]; then
+            echo "========== RESUMO DO ERRO =========="
+            grep -E "FAILURE:|Caused by:|Execution failed for task|A problem occurred|Could not|No such file|error:" build_full.log | tail -n 35
+            exit $EXIT_CODE
+          fi
 
       - name: Upload APK artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: News-RP-APK
