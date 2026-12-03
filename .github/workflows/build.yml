@@ -5,58 +5,56 @@ on:
   push:
     branches:
       - main
-      - master
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Extract folders and assemble app module
+      - name: Unpack folders and app files
         run: |
           set -e
 
-          for folder in gradle server prdownloader jni; do
-            if [ -f "${folder}.zip" ]; then
-              rm -rf "_extract_${folder}"
-              mkdir -p "_extract_${folder}"
-              unzip -qo "${folder}.zip" -d "_extract_${folder}"
-              rm -rf "${folder}"
-              if [ -d "_extract_${folder}/${folder}" ]; then
-                mv "_extract_${folder}/${folder}" "${folder}"
+          for d in gradle server prdownloader jni; do
+            if [ -f "${d}.zip" ]; then
+              rm -rf "_tmp_${d}" "${d}"
+              mkdir -p "_tmp_${d}"
+              unzip -qo "${d}.zip" -d "_tmp_${d}"
+              if [ -d "_tmp_${d}/${d}" ]; then
+                mv "_tmp_${d}/${d}" "${d}"
               else
-                mv "_extract_${folder}" "${folder}"
+                mv "_tmp_${d}" "${d}"
               fi
-              rm -rf "_extract_${folder}" "${folder}.zip"
+              rm -rf "_tmp_${d}" "${d}.zip"
             fi
           done
 
           mkdir -p app app/src/main app/libs
 
           if [ -f "app.zip" ]; then
-            rm -rf _extract_app_main
-            unzip -qo "app.zip" -d _extract_app_main
-            if [ -d "_extract_app_main/app" ]; then
-              cp -rn "_extract_app_main/app/." app/
+            rm -rf _tmp_app
+            unzip -qo "app.zip" -d _tmp_app
+            if [ -d "_tmp_app/app" ]; then
+              cp -rn "_tmp_app/app/." app/
             else
-              cp -rn "_extract_app_main/." app/
+              cp -rn "_tmp_app/." app/
             fi
-            rm -rf _extract_app_main "app.zip"
+            rm -rf _tmp_app "app.zip"
           fi
 
           for z in app_*.zip app-*.zip; do
             if [ -f "$z" ]; then
-              rm -rf _extract_app_part
-              unzip -qo "$z" -d _extract_app_part
-              if [ -d "_extract_app_part/app" ]; then
-                cp -rn "_extract_app_part/app/." app/
+              rm -rf _tmp_part
+              unzip -qo "$z" -d _tmp_part
+              if [ -d "_tmp_part/app" ]; then
+                cp -rn "_tmp_part/app/." app/
               else
-                cp -rn "_extract_app_part/." app/
+                cp -rn "_tmp_part/." app/
               fi
-              rm -rf _extract_app_part "$z"
+              rm -rf _tmp_part "$z"
             fi
           done
 
@@ -75,28 +73,15 @@ jobs:
           fi
 
           if [ ! -f "build.gradle" ] && [ ! -f "build.gradle.kts" ]; then
-            cat << 'EOF' > build.gradle
-buildscript {
-    repositories {
-        google()
-        mavenCentral()
-    }
-    dependencies {
-        classpath 'com.android.tools.build:gradle:7.4.2'
-    }
-}
-
-allprojects {
-    repositories {
-        google()
-        mavenCentral()
-    }
-}
-
-task clean(type: Delete) {
-    delete rootProject.buildDir
-}
-EOF
+            printf '%s\n' \
+              'buildscript {' \
+              '    repositories { google(); mavenCentral() }' \
+              '    dependencies { classpath "com.android.tools.build:gradle:7.4.2" }' \
+              '}' \
+              'allprojects {' \
+              '    repositories { google(); mavenCentral() }' \
+              '}' \
+              'task clean(type: Delete) { delete rootProject.buildDir }' > build.gradle
           fi
 
           if [ ! -f "settings.gradle" ] && [ ! -f "settings.gradle.kts" ]; then
@@ -108,42 +93,38 @@ EOF
           fi
 
           if [ -f "java.zip" ]; then
-            rm -rf _extract_java
-            unzip -qo "java.zip" -d _extract_java
-            if [ -d "_extract_java/java" ]; then
-              mkdir -p app/src/main/java
-              cp -rn "_extract_java/java/." app/src/main/java/
-            elif [ -d "_extract_java/main/java" ]; then
-              mkdir -p app/src/main/java
-              cp -rn "_extract_java/main/java/." app/src/main/java/
-            elif [ -d "_extract_java/src" ]; then
-              cp -rn "_extract_java/src/." app/src/
+            rm -rf _tmp_java
+            unzip -qo "java.zip" -d _tmp_java
+            if [ -d "_tmp_java/java" ]; then
+              cp -rn "_tmp_java/java/." app/src/main/java/
+            elif [ -d "_tmp_java/main/java" ]; then
+              cp -rn "_tmp_java/main/java/." app/src/main/java/
+            elif [ -d "_tmp_java/src" ]; then
+              cp -rn "_tmp_java/src/." app/src/
             else
-              mkdir -p app/src/main/java
-              cp -rn "_extract_java/." app/src/main/java/
+              cp -rn "_tmp_java/." app/src/main/java/
             fi
-            rm -rf _extract_java "java.zip"
+            rm -rf _tmp_java "java.zip"
           fi
 
           if [ -f "assets.zip" ]; then
-            rm -rf _extract_assets
-            unzip -qo "assets.zip" -d _extract_assets
-            mkdir -p app/src/main/assets
-            if [ -d "_extract_assets/assets" ]; then
-              cp -rn "_extract_assets/assets/." app/src/main/assets/
+            rm -rf _tmp_assets
+            unzip -qo "assets.zip" -d _tmp_assets
+            if [ -d "_tmp_assets/assets" ]; then
+              cp -rn "_tmp_assets/assets/." app/src/main/assets/
             else
-              cp -rn "_extract_assets/." app/src/main/assets/
+              cp -rn "_tmp_assets/." app/src/main/assets/
             fi
-            rm -rf _extract_assets "assets.zip"
+            rm -rf _tmp_assets "assets.zip"
           fi
 
           if [ -f "libs.zip" ]; then
-            rm -rf _extract_libs
-            unzip -qo "libs.zip" -d _extract_libs
-            if [ -d "_extract_libs/libs" ]; then
-              cp -rn "_extract_libs/libs/." app/libs/
+            rm -rf _tmp_libs
+            unzip -qo "libs.zip" -d _tmp_libs
+            if [ -d "_tmp_libs/libs" ]; then
+              cp -rn "_tmp_libs/libs/." app/libs/
             else
-              cp -rn "_extract_libs/." app/libs/
+              cp -rn "_tmp_libs/." app/libs/
             fi
             for abi in armeabi-v7a arm64-v8a x86 x86_64; do
               if [ -d "app/libs/${abi}" ]; then
@@ -151,65 +132,59 @@ EOF
                 cp -rn "app/libs/${abi}/." "app/src/main/jniLibs/${abi}/"
               fi
             done
-            rm -rf _extract_libs "libs.zip"
+            rm -rf _tmp_libs "libs.zip"
           fi
 
           for rz in res.zip res1.zip res_*.zip res-*.zip; do
             if [ -f "$rz" ]; then
-              rm -rf _extract_res
-              unzip -qo "$rz" -d _extract_res
-              mkdir -p app/src/main/res
-              if [ -d "_extract_res/res" ]; then
-                cp -rn "_extract_res/res/." app/src/main/res/
-              elif [ -d "_extract_res/res1" ]; then
-                cp -rn "_extract_res/res1/." app/src/main/res/
+              rm -rf _tmp_res
+              unzip -qo "$rz" -d _tmp_res
+              if [ -d "_tmp_res/res" ]; then
+                cp -rn "_tmp_res/res/." app/src/main/res/
+              elif [ -d "_tmp_res/res1" ]; then
+                cp -rn "_tmp_res/res1/." app/src/main/res/
               else
-                cp -rn "_extract_res/." app/src/main/res/
+                cp -rn "_tmp_res/." app/src/main/res/
               fi
-              rm -rf _extract_res "$rz"
+              rm -rf _tmp_res "$rz"
             fi
           done
 
-          ls -la app app/src/main || true
-
-      - name: Set up JDK 17
+      - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Configure Android SDK and Gradle properties
+      - name: Setup Android SDK
         run: |
-          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
-          mkdir -p "$SDK_ROOT"
-          SDKMANAGER=$(find "$SDK_ROOT" -name "sdkmanager" -type f 2>/dev/null | head -n 1 || true)
-          if [ -n "$SDKMANAGER" ]; then
-            chmod +x "$SDKMANAGER" || true
-            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-33" "build-tools;33.0.2" "platform-tools" >/dev/null 2>&1 || true
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+          mkdir -p "$SDK_DIR"
+          SDKMAN=$(find "$SDK_DIR" -name "sdkmanager" -type f 2>/dev/null | head -n 1 || true)
+          if [ -n "$SDKMAN" ]; then
+            chmod +x "$SDKMAN" || true
+            yes | "$SDKMAN" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
+            "$SDKMAN" --sdk_root="$SDK_DIR" "platforms;android-33" "build-tools;33.0.2" "platform-tools" >/dev/null 2>&1 || true
           fi
-
-          printf "sdk.dir=%s\n" "$SDK_ROOT" > local.properties
+          printf "sdk.dir=%s\n" "$SDK_DIR" > local.properties
           touch gradle.properties
           grep -q "^org.gradle.jvmargs=" gradle.properties || echo "org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m" >> gradle.properties
           grep -q "^android.useAndroidX=" gradle.properties || echo "android.useAndroidX=true" >> gradle.properties
 
-      - name: Grant execute permission to gradlew
-        run: chmod +x gradlew
-
       - name: Build Debug APK
         run: |
+          chmod +x gradlew
           set +e
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace > build_full.log 2>&1
-          EXIT_CODE=$?
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace > build.log 2>&1
+          CODE=$?
           set -e
-          if [ $EXIT_CODE -ne 0 ]; then
-            echo "=== ERROS DO BUILD ==="
-            grep -n -C 5 -E "FAILURE:|Execution failed for task|A problem occurred|Could not|Cannot|No such file|error:|Exception:" build_full.log | grep -v "Deprecated Gradle features" | tail -n 60
-            exit $EXIT_CODE
+          if [ "$CODE" -ne 0 ]; then
+            echo "=== FALHA NO GRADLE ==="
+            grep -n -C 5 -E "FAILURE:|Execution failed for task|A problem occurred|Could not|Cannot|No such file|error:|Exception:" build.log | grep -v "Deprecated Gradle features" | tail -n 60
+            exit "$CODE"
           fi
 
-      - name: Upload APK artifact
+      - name: Upload APK
         if: success()
         uses: actions/upload-artifact@v4
         with:
