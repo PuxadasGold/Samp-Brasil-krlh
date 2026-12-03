@@ -29,6 +29,19 @@ jobs:
             fi
           done
 
+          for z in app_*.zip; do
+            if [ -f "$z" ]; then
+              mkdir -p app
+              unzip -qo "$z" -d "_extract_app_part"
+              if [ -d "_extract_app_part/app" ]; then
+                cp -rn "_extract_app_part/app/." app/
+              else
+                cp -rn "_extract_app_part/." app/
+              fi
+              rm -rf "_extract_app_part" "$z"
+            fi
+          done
+
           if [ ! -f "app/build.gradle" ] && [ ! -f "app/build.gradle.kts" ]; then
             FOUND_APP_GRADLE=$(find . -maxdepth 4 -path "*/app/build.gradle*" | head -n 1)
             if [ -n "$FOUND_APP_GRADLE" ]; then
@@ -39,7 +52,7 @@ jobs:
           fi
 
           if [ ! -f "app/build.gradle" ] && [ ! -f "app/build.gradle.kts" ]; then
-            echo "ERRO: app/build.gradle nao encontrado. Envie o app.zip na raiz do repositorio."
+            echo "ERRO: app/build.gradle nao encontrado. Envie app.zip (ou partes app_*.zip) na raiz do repositorio."
             ls -la
             exit 1
           fi
@@ -50,7 +63,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Configure Android SDK & local.properties
+      - name: Configure Android SDK & Gradle properties
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
           mkdir -p "$SDK_ROOT"
@@ -60,6 +73,9 @@ jobs:
             "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-33" "build-tools;33.0.2" "platform-tools" >/dev/null || true
           fi
           printf "sdk.dir=%s\n" "$SDK_ROOT" > local.properties
+          touch gradle.properties
+          grep -q "org.gradle.jvmargs=" gradle.properties || echo "org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m" >> gradle.properties
+          grep -q "android.useAndroidX=" gradle.properties || echo "android.useAndroidX=true" >> gradle.properties
 
       - name: Grant execute permission to gradlew
         run: chmod +x gradlew
