@@ -161,9 +161,16 @@ jobs:
                   app_gradle = f.read()
 
           needs_gms = "com.google.gms.google-services" in app_gradle or "google-services" in app_gradle
+          needs_crashlytics = "com.google.firebase.crashlytics" in app_gradle or "crashlytics" in app_gradle
+
+          extra_classpaths = []
+          if needs_gms:
+              extra_classpaths.append("        classpath 'com.google.gms:google-services:4.3.15'")
+          if needs_crashlytics:
+              extra_classpaths.append("        classpath 'com.google.firebase:firebase-crashlytics-gradle:2.9.9'")
 
           if not os.path.exists("build.gradle") and not os.path.exists("build.gradle.kts"):
-              gms_line = "        classpath 'com.google.gms:google-services:4.3.15'\n" if needs_gms else ""
+              extra_block = ("\n".join(extra_classpaths) + "\n") if extra_classpaths else ""
               content = (
                   "buildscript {\n"
                   "    repositories {\n"
@@ -172,7 +179,7 @@ jobs:
                   "    }\n"
                   "    dependencies {\n"
                   "        classpath 'com.android.tools.build:gradle:7.4.2'\n"
-                  + gms_line +
+                  + extra_block +
                   "    }\n"
                   "}\n\n"
                   "allprojects {\n"
@@ -187,13 +194,18 @@ jobs:
               )
               with open("build.gradle", "w", encoding="utf-8") as f:
                   f.write(content)
-          elif os.path.exists("build.gradle") and needs_gms:
+          elif os.path.exists("build.gradle") and extra_classpaths:
               with open("build.gradle", "r", encoding="utf-8", errors="ignore") as f:
                   root_gradle = f.read()
-              if "google-services" not in root_gradle and "dependencies {" in root_gradle:
+              to_add = []
+              if needs_gms and "google-services" not in root_gradle:
+                  to_add.append("        classpath 'com.google.gms:google-services:4.3.15'")
+              if needs_crashlytics and "firebase-crashlytics-gradle" not in root_gradle:
+                  to_add.append("        classpath 'com.google.firebase:firebase-crashlytics-gradle:2.9.9'")
+              if to_add and "dependencies {" in root_gradle:
                   root_gradle = root_gradle.replace(
                       "dependencies {",
-                      "dependencies {\n        classpath 'com.google.gms:google-services:4.3.15'",
+                      "dependencies {\n" + "\n".join(to_add),
                       1,
                   )
                   with open("build.gradle", "w", encoding="utf-8") as f:
