@@ -76,12 +76,23 @@ jobs:
             printf '%s\n' \
               'buildscript {' \
               '    repositories { google(); mavenCentral() }' \
-              '    dependencies { classpath "com.android.tools.build:gradle:7.4.2" }' \
+              '    dependencies {' \
+              '        classpath "com.android.tools.build:gradle:7.4.2"' \
+              '        classpath "com.google.gms:google-services:4.3.15"' \
+              '    }' \
               '}' \
               'allprojects {' \
               '    repositories { google(); mavenCentral() }' \
               '}' \
               'task clean(type: Delete) { delete rootProject.buildDir }' > build.gradle
+          elif [ -f "build.gradle" ] && grep -q "com.google.gms.google-services" "app/build.gradle" 2>/dev/null && ! grep -q "google-services" "build.gradle"; then
+            python3 -c '
+p = "build.gradle"
+s = open(p, encoding="utf-8").read()
+if "dependencies {" in s:
+    s = s.replace("dependencies {", "dependencies {\n        classpath \"com.google.gms:google-services:4.3.15\"", 1)
+open(p, "w", encoding="utf-8").write(s)
+'
           fi
 
           if [ ! -f "settings.gradle" ] && [ ! -f "settings.gradle.kts" ]; then
